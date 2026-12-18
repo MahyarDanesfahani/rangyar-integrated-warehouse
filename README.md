@@ -139,6 +139,7 @@ docker compose up --build
 | `GET` | `/api/auth/me` | Inspect the current authenticated user |
 | `POST` | `/api/accounting/journal-entries` | Create a balanced, posted journal entry |
 | `GET` | `/api/accounting/ledger?accountId=...` | Read posted ledger lines |
+| `GET` | `/api/reports/inventory.csv` | Download inventory CSV compatible with Excel |
 | `POST` | `/api/customers` | Create a customer master record |
 | `POST` | `/api/drivers` | Create a driver master record |
 | `POST` | `/api/vehicles` | Create a vehicle master record |
@@ -447,6 +448,7 @@ docker compose up --build
 | `GET` | `/print/orders/:id/invoice` | نمایش HTML چاپی فاکتور |
 | `GET` | `/print/orders/:id/delivery` | نمایش HTML چاپی بارنامه |
 | `GET` | `/print/orders/:id.pdf` | تولید PDF فاکتور |
+| `GET` | `/api/reports/inventory.csv` | دریافت خروجی موجودی سازگار با Excel |
 
 در حالت `REQUIRE_AUTH=true` توکن باید در هدر `Authorization: Bearer <token>` ارسال شود. نقش‌ها شامل `admin`، `warehouse_manager`، `warehouse_operator`، `sales`، `accounting` و `auditor` هستند. کاربران غیرمدیر برای دسترسی به داده‌های انبار باید در جدول `user_warehouses` تخصیص داشته باشند. حساب توسعه `admin` با رمز `ChangeMe123!` است و قبل از استفاده مشترک یا production باید تغییر کند.
 
