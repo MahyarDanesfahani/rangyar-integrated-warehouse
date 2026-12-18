@@ -73,10 +73,12 @@ async function main(){
     expectStatus(released,200,'release'); assert.equal(released.data.status,'ثبت‌شده');
     const reservedAgain=await request(`/api/orders/${order.data.id}/reserve`,{method:'POST',headers});
     expectStatus(reservedAgain,200,'reserve again'); assert.equal(reservedAgain.data.status,'تأییدشده');
-    for (const status of ['در حال آماده‌سازی','بارگیری‌شده','ارسال‌شده','تحویل‌شده']) {
+    for (const status of ['در حال آماده‌سازی','بارگیری‌شده','ارسال‌شده']) {
       const changed=await request(`/api/orders/${order.data.id}/status`,{method:'PATCH',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({status})});
       expectStatus(changed,200,`status ${status}`); assert.equal(changed.data.status,status);
     }
+    const proof=await request(`/api/orders/${order.data.id}/proof-of-delivery`,{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({receiverName:'تحویل‌گیرنده تست',note:'تحویل سالم'})});
+    expectStatus(proof,201,'proof of delivery'); assert.equal(proof.data.receiverName,'تحویل‌گیرنده تست');
     const delivery=await requestRaw(`/print/orders/${order.data.id}/delivery`,{headers});
     assert.equal(delivery.status,200,'delivery document should render'); assert.match(delivery.contentType,/text\/html/); assert.ok(delivery.body.byteLength>500);
     const invoice=await request(`/api/orders/${order.data.id}/invoice`,{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({subtotal:100000,discount:10000,taxRate:0.1})});
