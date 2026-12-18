@@ -92,6 +92,7 @@ async function createMovement(x, user) {
     required(x.productId,'محصول'); required(x.warehouseId,'انبار'); required(x.locationId,'مکان');
     const inventory = await client.query('SELECT * FROM inventory WHERE product_id=$1 AND warehouse_id=$2 AND location_id=$3 AND batch=$4 FOR UPDATE', [x.productId, x.warehouseId, x.locationId, x.batch || '']);
     const current = inventory.rows[0];
+    if (x.type === 'خروج فروش' && current?.expiry && new Date(current.expiry) < new Date(new Date().toISOString().slice(0,10))) throw new Error('خروج کالای منقضی مجاز نیست');
     if (x.type === 'خروج فروش' && (!current || current.quantity - current.reserved < qty)) throw new Error('موجودی قابل فروش کافی نیست');
     if (current) {
       const delta = x.type === 'خروج فروش' ? -qty : qty;

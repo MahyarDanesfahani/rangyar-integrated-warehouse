@@ -12,6 +12,7 @@ async function cleanupOrder(orderId) { const client=new Client({connectionString
 async function cleanupOrders(orderIds) { const client=new Client({connectionString:process.env.DATABASE_URL}); await client.connect(); await client.query('DELETE FROM invoices WHERE order_id=ANY($1::text[])',[orderIds]); await client.query('DELETE FROM orders WHERE id=ANY($1::text[])',[orderIds]); await client.end(); }
 async function cleanupTestReservations(prefix) { const client=new Client({connectionString:process.env.DATABASE_URL}); await client.connect(); await client.query('BEGIN'); await client.query('UPDATE inventory i SET reserved=i.reserved-r.total FROM (SELECT r.inventory_id,SUM(r.quantity) total FROM order_reservations r JOIN orders o ON o.id=r.order_id WHERE o.customer LIKE $1 GROUP BY r.inventory_id) r WHERE i.id=r.inventory_id',[`${prefix}%`]); await client.query('DELETE FROM orders WHERE customer LIKE $1',[`${prefix}%`]); await client.query('COMMIT'); await client.end(); }
 async function cleanupJournal(entryId) { const client=new Client({connectionString:process.env.DATABASE_URL}); await client.connect(); await client.query('DELETE FROM journal_entries WHERE id=$1',[entryId]); await client.end(); }
+async function cleanupBatch(batch) { const client=new Client({connectionString:process.env.DATABASE_URL}); await client.connect(); await client.query('DELETE FROM movements WHERE batch=$1',[batch]); await client.query('DELETE FROM inventory WHERE batch=$1',[batch]); await client.end(); }
 async function main(){
   const health=await request('/api/health'); assert.equal(health.status,200); assert.equal(health.data.status,'ok');
   const login=await request('/api/auth/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:'admin',password:process.env.DEMO_ADMIN_PASSWORD||'ChangeMe123!'})}); assert.equal(login.status,200); assert.ok(login.data.token);
@@ -43,6 +44,11 @@ async function main(){
     const stock=boot.data.inventory.find(item=>item.quantity-item.reserved>0);
     assert.ok(stock,'تست چرخه سفارش به موجودی قابل فروش نیاز دارد');
     const product=boot.data.products.find(item=>item.id===stock.productId);
+    const expiredBatch=`API-EXPIRED-${Date.now()}`;
+    const received=await request('/api/movements',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({type:'ورود خرید',productId:stock.productId,warehouseId:stock.warehouseId,locationId:stock.locationId,batch:expiredBatch,expiry:'2020-01-01',quantity:1})});
+    expectStatus(received,201,'expired batch receipt');
+    const expiredIssue=await request('/api/movements',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({type:'خروج فروش',productId:stock.productId,warehouseId:stock.warehouseId,locationId:stock.locationId,batch:expiredBatch,quantity:1})});
+    expectStatus(expiredIssue,400,'expired stock issue'); assert.match(expiredIssue.data.error,/منقضی/); await cleanupBatch(expiredBatch);
     const order=await request('/api/orders',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({customer:`API Test ${Date.now()}`,destination:'آدرس تست',product:product.name,quantity:1,sourceWarehouseId:stock.warehouseId})});
     assert.equal(order.status,201); assert.equal(order.data.status,'ثبت‌شده');
     const invalid=await request(`/api/orders/${order.data.id}/status`,{method:'PATCH',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({status:'تحویل‌شده'})});
