@@ -2,7 +2,7 @@
 
 RangYar is a Persian-first, RTL web application for managing multi-warehouse inventory, barcode operations, sales orders, delivery workflows, accounting indicators, and audit history for a large paint manufacturer.
 
-> Current status: **working MVP**. The current release is designed to validate the operational workflow and user interface. Production deployment still requires a real database, authentication, integrations, and hardening.
+> Current status: **working MVP with PostgreSQL workflow**. The release includes authenticated order operations, warehouse-level access control, reservations, accounting journal entries, invoices, and PDF documents. Production deployment still requires operational hardening, monitoring, backups, and external integrations.
 
 ## Repository name
 
@@ -31,7 +31,10 @@ Other good alternatives:
 - Basic accounting dashboard for revenue, gross profit, receivables, and payables
 - Operational reports for warehouse status, reorder warnings, and delivery indicators
 - Append-oriented audit log for important operations
-- JSON persistence for local development and demo purposes
+- PostgreSQL persistence with JSON fallback when `DATABASE_URL` is not configured
+- Role-based authentication and warehouse-level data filtering
+- Order status workflow, transactional stock reservations, invoices, delivery documents, and PDF invoice output
+- Double-entry journal entry and general-ledger API foundation
 
 ## Technology
 
@@ -39,12 +42,13 @@ Other good alternatives:
 - Native Node.js HTTP server
 - Vanilla JavaScript frontend
 - HTML and CSS with responsive RTL layout
-- JSON file persistence in `data.json`
-- No external runtime dependencies in the current MVP
+- PostgreSQL via `pg` for the production-shaped data path
+- `dotenv` for local configuration and `pdfkit` for invoice PDFs
+- JSON file persistence in `data.json` only when PostgreSQL is unavailable
 
 ## Database foundation
 
-The project now includes a PostgreSQL schema and migration/seed scripts for the next implementation stage. The current UI server still uses `data.json` until the database connection credentials are configured and the API repository layer is switched on.
+The server uses PostgreSQL whenever `DATABASE_URL` is configured; otherwise it falls back to `data.json` for limited local/demo operation. Authentication, role permissions, reservations, invoices, accounting, and PDF routes require PostgreSQL.
 
 ```powershell
 Copy-Item .env.example .env
@@ -53,7 +57,7 @@ npm run db:migrate
 npm run db:seed
 ```
 
-The database migration creates tables for products, warehouses, locations, inventory, movement documents, orders, and audit events. The seed command imports the current demo data idempotently.
+The migration creates products, warehouses, branches, locations, inventory, movements, orders, reservations, customers, drivers, vehicles, invoices, users, audit events, fiscal periods, chart of accounts, journal entries, and journal lines. The seed command imports the demo catalog and admin account idempotently.
 
 ## Run locally
 
@@ -78,6 +82,14 @@ $env:TEST_PORT=3000
 npm run test:api
 ```
 
+The API test suite covers authentication, role permissions, warehouse boundaries, the complete order/reservation workflow, concurrent full-stock reservations, accounting journal entries and ledger reads, invoice creation, delivery HTML, and invoice PDF generation. It creates and removes its test records. Run it with authentication enabled to exercise permission checks:
+
+```powershell
+$env:REQUIRE_AUTH="true"
+npm run test:api
+Remove-Item Env:REQUIRE_AUTH
+```
+
 Health check:
 
 ```text
@@ -99,6 +111,8 @@ docker compose up --build
 │   ├── index.html      # RTL application shell
 │   └── styles.css      # Responsive visual design
 ├── data.json           # Local demo data store, generated on first run
+├── schema.sql           # PostgreSQL schema and idempotent migrations
+├── scripts/             # Migration, seed, and API tests
 ├── package.json        # Run scripts and project metadata
 ├── server.js           # HTTP server, API routes, and persistence layer
 └── README.md
@@ -109,14 +123,28 @@ docker compose up --build
 | Method | Endpoint | Purpose |
 |---|---|---|
 | `GET` | `/api/bootstrap` | Load products, warehouses, locations, inventory, orders, accounting, and audit data |
+| `GET` | `/api/health` | Report service and database health |
 | `POST` | `/api/products` | Create a product |
 | `POST` | `/api/movements` | Create an inventory movement |
 | `POST` | `/api/orders` | Create a sales order |
+| `PATCH` | `/api/orders/:id/status` | Advance an order through its allowed status flow |
+| `POST` | `/api/orders/:id/reserve` | Reserve sellable inventory transactionally |
+| `POST` | `/api/orders/:id/release-reservation` | Release an order reservation |
+| `POST` | `/api/orders/:id/invoice` | Create a final invoice |
+| `GET` | `/api/orders/:id/invoice` | Read the latest invoice for an order |
 | `POST` | `/api/scan` | Find a product by barcode or SKU |
 | `POST` | `/api/auth/login` | Authenticate a user and return a signed token |
 | `GET` | `/api/auth/me` | Inspect the current authenticated user |
+| `POST` | `/api/accounting/journal-entries` | Create a balanced, posted journal entry |
+| `GET` | `/api/accounting/ledger?accountId=...` | Read posted ledger lines |
+| `POST` | `/api/customers` | Create a customer master record |
+| `POST` | `/api/drivers` | Create a driver master record |
+| `POST` | `/api/vehicles` | Create a vehicle master record |
+| `GET` | `/print/orders/:id/invoice` | Render a printable invoice HTML document |
+| `GET` | `/print/orders/:id/delivery` | Render a printable delivery document |
+| `GET` | `/print/orders/:id.pdf` | Generate an invoice PDF |
 
-When `REQUIRE_AUTH=true`, send the returned token as `Authorization: Bearer <token>`. The initial development account is `admin` / `ChangeMe123!`; change it before any shared or production deployment.
+When `REQUIRE_AUTH=true`, send the returned token as `Authorization: Bearer <token>`. Roles are `admin`, `warehouse_manager`, `warehouse_operator`, `sales`, `accounting`, and `auditor`; non-admin users must be assigned rows in `user_warehouses` to access warehouse data. The initial development account is `admin` / `ChangeMe123!`; change it before any shared or production deployment.
 
 Example barcode request:
 
@@ -148,34 +176,34 @@ All stock mutations should continue to happen through movement documents. Direct
 
 Goal: make inventory trustworthy and traceable across every warehouse.
 
-- Replace JSON persistence with PostgreSQL
-- Add database transactions and row-level stock locking
-- Add user authentication and role-based permissions
-- Add warehouse-level access restrictions
+- ✅ PostgreSQL persistence with JSON fallback for local/demo mode
+- ✅ Database transactions and row-level stock locking for reservations
+- ✅ User authentication and role-based permissions
+- ✅ Warehouse-level access restrictions
 - Add product batches, expiry rules, FEFO/FIFO selection, quarantine, and returns
-- Add stock reservations and cycle-count approval workflows
+- ✅ Add stock reservations; cycle-count approval workflows remain
 - Add barcode label printing and USB/Bluetooth/mobile scanner support
 - Add offline mobile capture with conflict-safe synchronization
-- Add database migrations, seed data, backups, and restore procedures
+- ✅ Add database migrations and idempotent seed data; backups and restore procedures remain
 
 ### Phase 2 — Sales, purchasing, and logistics
 
 Goal: connect commercial documents to physical movement and delivery.
 
-- Add purchase orders, sales orders, quotations, invoices, returns, and credit notes
+- ✅ Add sales orders and invoices; purchase orders, quotations, returns, and credit notes remain
 - Add customers, suppliers, drivers, vehicles, routes, and delivery addresses
-- Add picking, packing, loading, dispatch, delivery, and proof-of-delivery states
+- ✅ Add loading, dispatch, and delivery status flow plus printable delivery document; picking, packing, and proof-of-delivery capture remain
 - Add shipment documents with full source, destination, customer, driver, vehicle, and timestamps
 - Calculate ETA from route, loading time, and optional map-service integration
 - Add document approvals between sales, warehouse, and finance
-- Add PDF/Excel export for invoices, shipping documents, and warehouse reports
+- ✅ Add invoice PDF and printable delivery documents; Excel and broader report exports remain
 
 ### Phase 3 — Integrated accounting
 
 Goal: make every approved commercial and warehouse document financially consistent.
 
-- Add chart of accounts and fiscal periods
-- Add journal entries, general ledger, receivables, payables, receipts, and payments
+- ✅ Add chart of accounts, fiscal periods, journal entries, and general-ledger API foundation
+- Receivables, payables, receipts, and payments remain
 - Calculate inventory valuation and product cost using the selected costing method
 - Calculate gross profit by product, customer, city, warehouse, and period
 - Add tax configuration and local accounting requirements
@@ -265,7 +293,7 @@ Choose a license before making the repository public. For a private company prod
 
 رنگ‌یار یک سامانه وب فارسی و راست‌به‌چپ برای مدیریت موجودی چند انبار، عملیات بارکد، فروش، حمل، شاخص‌های حسابداری و تاریخچه حسابرسی یک شرکت بزرگ تولیدکننده رنگ است.
 
-> وضعیت فعلی: **MVP قابل اجرا**. نسخه فعلی برای اعتبارسنجی فرآیندهای عملیاتی و رابط کاربری ساخته شده است. برای استفاده عملیاتی باید پایگاه‌داده واقعی، احراز هویت، اتصال‌های بیرونی و سخت‌سازی امنیتی اضافه شود.
+> وضعیت فعلی: **MVP قابل اجرا با گردش PostgreSQL**. احراز هویت، کنترل دسترسی انبار، رزرو تراکنشی، حسابداری، فاکتور و اسناد PDF پیاده‌سازی شده‌اند. برای production هنوز سخت‌سازی عملیاتی، پایش، پشتیبان‌گیری و اتصال‌های بیرونی لازم است.
 
 ## نام پیشنهادی ریپازیتوری
 
@@ -294,7 +322,10 @@ rangyar-integrated-warehouse
 - داشبورد پایه حسابداری شامل درآمد، سود ناخالص، دریافتنی و پرداختنی
 - گزارش وضعیت انبار، هشدار نقطه سفارش و شاخص‌های تحویل
 - دفتر رویدادهای حسابرسی برای عملیات مهم
-- ذخیره‌سازی JSON برای توسعه محلی و نمایش نمونه
+- ذخیره‌سازی PostgreSQL و fallback به JSON در صورت تنظیم‌نشدن `DATABASE_URL`
+- احراز هویت نقش‌محور و فیلتر داده بر اساس دسترسی انبار
+- گردش وضعیت سفارش، رزرو تراکنشی، فاکتور، بارنامه و تولید PDF
+- زیرساخت سند حسابداری دوطرفه و دفتر کل
 
 ## فناوری‌های استفاده‌شده
 
@@ -302,12 +333,13 @@ rangyar-integrated-warehouse
 - سرور HTTP داخلی Node.js
 - رابط کاربری JavaScript خام
 - HTML و CSS با طراحی واکنش‌گرا و راست‌به‌چپ
-- ذخیره‌سازی محلی در فایل `data.json`
-- بدون وابستگی runtime خارجی در MVP فعلی
+- PostgreSQL با استفاده از `pg` برای مسیر اصلی داده
+- `dotenv` برای تنظیمات محلی و `pdfkit` برای PDF فاکتور
+- ذخیره‌سازی `data.json` فقط در حالت fallback محلی/نمایشی
 
 ## زیرساخت دیتابیس
 
-اسکیما و اسکریپت‌های آماده‌سازی PostgreSQL به پروژه اضافه شده‌اند. سرور رابط فعلاً تا زمان تنظیم credential اتصال و تکمیل repository layer از `data.json` استفاده می‌کند.
+اگر `DATABASE_URL` تنظیم شده باشد، سرور از PostgreSQL استفاده می‌کند؛ در غیر این صورت برای توسعه محدود به `data.json` برمی‌گردد. احراز هویت، نقش‌ها، رزرو، فاکتور، حسابداری و PDF به PostgreSQL نیاز دارند.
 
 ```powershell
 Copy-Item .env.example .env
@@ -316,7 +348,7 @@ npm run db:migrate
 npm run db:seed
 ```
 
-migration جدول‌های محصولات، انبارها، مکان‌ها، موجودی، اسناد گردش، سفارش‌ها و رویدادهای حسابرسی را می‌سازد. seed داده‌های نمونه فعلی را به‌صورت قابل تکرار وارد می‌کند.
+migration جدول‌های محصولات، انبارها، شعب، مکان‌ها، موجودی، گردش‌ها، سفارش‌ها، رزروها، مشتریان، رانندگان، خودروها، فاکتورها، کاربران، حسابرسی، دوره‌های مالی، سرفصل‌ها و اسناد حسابداری را می‌سازد. seed داده‌های نمونه و کاربر مدیر را به‌صورت قابل تکرار وارد می‌کند.
 
 ## احراز هویت و نقش‌ها
 
@@ -352,6 +384,14 @@ $env:TEST_PORT=3000
 npm run test:api
 ```
 
+مجموعه تست API احراز هویت، نقش‌ها، مرز دسترسی انبار، چرخه کامل سفارش و رزرو، رزرو همزمان کل موجودی، سند حسابداری و دفتر کل، فاکتور، بارنامه HTML و PDF را پوشش می‌دهد و داده‌های آزمایشی خود را پاک می‌کند. برای اجرای تست‌های دسترسی:
+
+```powershell
+$env:REQUIRE_AUTH="true"
+npm run test:api
+Remove-Item Env:REQUIRE_AUTH
+```
+
 بررسی سلامت سرویس از مسیر زیر انجام می‌شود:
 
 ```text
@@ -373,6 +413,8 @@ docker compose up --build
 │   ├── index.html      # پوسته اصلی راست‌به‌چپ
 │   └── styles.css      # طراحی واکنش‌گرا
 ├── data.json           # داده نمونه که در اولین اجرا ساخته می‌شود
+├── schema.sql           # اسکیما و migrationهای PostgreSQL
+├── scripts/             # migration، seed و تست‌های API
 ├── package.json        # اسکریپت‌ها و مشخصات پروژه
 ├── server.js           # سرور، مسیرهای API و لایه ذخیره‌سازی
 └── README.md
@@ -383,10 +425,28 @@ docker compose up --build
 | متد | مسیر | کاربرد |
 |---|---|---|
 | `GET` | `/api/bootstrap` | دریافت محصولات، انبارها، مکان‌ها، موجودی، سفارش‌ها، حسابداری و حسابرسی |
+| `GET` | `/api/health` | بررسی سلامت سرویس و پایگاه‌داده |
 | `POST` | `/api/products` | ایجاد محصول |
 | `POST` | `/api/movements` | ایجاد سند گردش انبار |
 | `POST` | `/api/orders` | ایجاد سفارش فروش |
+| `PATCH` | `/api/orders/:id/status` | تغییر وضعیت سفارش طبق گردش مجاز |
+| `POST` | `/api/orders/:id/reserve` | رزرو تراکنشی موجودی قابل فروش |
+| `POST` | `/api/orders/:id/release-reservation` | آزادسازی رزرو سفارش |
+| `POST` | `/api/orders/:id/invoice` | صدور فاکتور نهایی |
+| `GET` | `/api/orders/:id/invoice` | دریافت آخرین فاکتور سفارش |
 | `POST` | `/api/scan` | جست‌وجوی محصول با بارکد یا SKU |
+| `POST` | `/api/auth/login` | ورود و دریافت توکن امضاشده |
+| `GET` | `/api/auth/me` | مشاهده کاربر احراز‌شده |
+| `POST` | `/api/accounting/journal-entries` | ثبت سند حسابداری متوازن و قطعی |
+| `GET` | `/api/accounting/ledger?accountId=...` | دریافت ردیف‌های دفتر کل |
+| `POST` | `/api/customers` | ثبت مشتری |
+| `POST` | `/api/drivers` | ثبت راننده |
+| `POST` | `/api/vehicles` | ثبت خودرو |
+| `GET` | `/print/orders/:id/invoice` | نمایش HTML چاپی فاکتور |
+| `GET` | `/print/orders/:id/delivery` | نمایش HTML چاپی بارنامه |
+| `GET` | `/print/orders/:id.pdf` | تولید PDF فاکتور |
+
+در حالت `REQUIRE_AUTH=true` توکن باید در هدر `Authorization: Bearer <token>` ارسال شود. نقش‌ها شامل `admin`، `warehouse_manager`، `warehouse_operator`، `sales`، `accounting` و `auditor` هستند. کاربران غیرمدیر برای دسترسی به داده‌های انبار باید در جدول `user_warehouses` تخصیص داشته باشند. حساب توسعه `admin` با رمز `ChangeMe123!` است و قبل از استفاده مشترک یا production باید تغییر کند.
 
 نمونه درخواست اسکن بارکد:
 
@@ -418,34 +478,34 @@ Invoke-RestMethod http://localhost:3000/api/scan `
 
 هدف: موجودی در تمام انبارها قابل اعتماد و قابل رهگیری باشد.
 
-- جایگزینی JSON با PostgreSQL
-- تراکنش‌های پایگاه‌داده و قفل‌گذاری ردیف‌های موجودی
-- احراز هویت و نقش‌های دسترسی
-- محدودسازی دسترسی کاربران به انبارهای مربوطه
+- ✅ استفاده از PostgreSQL با fallback به JSON برای توسعه/نمایش
+- ✅ تراکنش پایگاه‌داده و قفل‌گذاری ردیف‌های موجودی برای رزرو
+- ✅ احراز هویت و نقش‌های دسترسی
+- ✅ محدودسازی دسترسی کاربران به انبارهای مربوطه
 - پشتیبانی از بچ، تاریخ انقضا، FIFO/FEFO، قرنطینه و مرجوعی
-- رزرو موجودی و شمارش دوره‌ای با گردش تأیید
+- ✅ رزرو موجودی؛ شمارش دوره‌ای با گردش تأیید باقی مانده است
 - چاپ لیبل و پشتیبانی از بارکدخوان USB، بلوتوث و موبایل
 - ثبت آفلاین موبایل و همگام‌سازی ایمن
-- migration، seed، پشتیبان‌گیری و بازیابی
+- ✅ migration و seed قابل تکرار؛ پشتیبان‌گیری و بازیابی باقی مانده است
 
 ### فاز دوم — فروش، خرید و لجستیک
 
 هدف: اتصال اسناد تجاری به گردش فیزیکی کالا و تحویل.
 
-- سفارش خرید و فروش، پیش‌فاکتور، فاکتور، مرجوعی و اصلاحیه
+- ✅ سفارش فروش و فاکتور؛ خرید، پیش‌فاکتور، مرجوعی و اصلاحیه باقی مانده است
 - مشتری، تأمین‌کننده، راننده، خودرو، مسیر و نشانی تحویل
-- وضعیت‌های برداشت، بسته‌بندی، بارگیری، ارسال، تحویل و رسید تحویل
+- ✅ بارگیری، ارسال، تحویل و سند چاپی حمل؛ برداشت، بسته‌بندی و ثبت رسید تحویل باقی مانده است
 - بارنامه با اطلاعات کامل مبدأ، مقصد، مشتری، راننده، خودرو و زمان‌ها
 - محاسبه ETA با زمان بارگیری و سرویس نقشه اختیاری
 - تأیید جداگانه فروش، انبار و مالی
-- خروجی PDF و Excel برای فاکتور، بارنامه و گزارش‌ها
+- ✅ PDF فاکتور و سند چاپی حمل؛ خروجی Excel و گزارش‌های گسترده‌تر باقی مانده است
 
 ### فاز سوم — حسابداری یکپارچه
 
 هدف: هر سند تجاری و انبار تأییدشده با حسابداری سازگار باشد.
 
-- کدینگ حساب‌ها و دوره مالی
-- اسناد روزنامه، دفتر کل، دریافتنی، پرداختنی، دریافت و پرداخت
+- ✅ کدینگ حساب‌ها، دوره مالی، اسناد روزنامه و زیرساخت API دفتر کل
+- دریافتنی، پرداختنی، دریافت و پرداخت باقی مانده است
 - ارزش‌گذاری موجودی و بهای تمام‌شده بر اساس روش انتخابی
 - محاسبه سود هر محصول، مشتری، شهر، انبار و دوره
 - تنظیمات مالیات و الزامات حسابداری محلی
