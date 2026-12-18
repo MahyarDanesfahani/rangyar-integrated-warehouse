@@ -49,6 +49,9 @@ async function main(){
     expectStatus(received,201,'expired batch receipt');
     const expiredIssue=await request('/api/movements',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({type:'خروج فروش',productId:stock.productId,warehouseId:stock.warehouseId,locationId:stock.locationId,batch:expiredBatch,quantity:1})});
     expectStatus(expiredIssue,400,'expired stock issue'); assert.match(expiredIssue.data.error,/منقضی/); await cleanupBatch(expiredBatch);
+    const returnBatch=`API-RETURN-${Date.now()}`;
+    const returned=await request('/api/movements',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({type:'مرجوعی فروش',productId:stock.productId,warehouseId:stock.warehouseId,locationId:stock.locationId,batch:returnBatch,quantity:1})});
+    expectStatus(returned,201,'sales return'); assert.equal(returned.data.type,'مرجوعی فروش'); await cleanupBatch(returnBatch);
     const order=await request('/api/orders',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({customer:`API Test ${Date.now()}`,destination:'آدرس تست',product:product.name,quantity:1,sourceWarehouseId:stock.warehouseId})});
     assert.equal(order.status,201); assert.equal(order.data.status,'ثبت‌شده');
     const invalid=await request(`/api/orders/${order.data.id}/status`,{method:'PATCH',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({status:'تحویل‌شده'})});

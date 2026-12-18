@@ -88,7 +88,7 @@ async function createMovement(x, user) {
   try {
     await client.query('BEGIN');
     const qty = positiveInt(x.quantity, 'تعداد');
-    if (!['ورود خرید','خروج فروش','انتقال بین انبار'].includes(x.type)) throw new Error('نوع گردش انبار معتبر نیست');
+    if (!['ورود خرید','خروج فروش','مرجوعی فروش','انتقال بین انبار'].includes(x.type)) throw new Error('نوع گردش انبار معتبر نیست');
     required(x.productId,'محصول'); required(x.warehouseId,'انبار'); required(x.locationId,'مکان');
     const inventory = await client.query('SELECT * FROM inventory WHERE product_id=$1 AND warehouse_id=$2 AND location_id=$3 AND batch=$4 FOR UPDATE', [x.productId, x.warehouseId, x.locationId, x.batch || '']);
     const current = inventory.rows[0];

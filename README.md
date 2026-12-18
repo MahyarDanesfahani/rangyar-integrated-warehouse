@@ -24,7 +24,7 @@ Other good alternatives:
 - Product catalog with SKU, barcode, category, unit, price, and reorder point
 - Multiple warehouses and hierarchical storage locations
 - Live inventory view with reserved and sellable quantities
-- Warehouse documents for purchase receipts, sales issues, and transfers
+- Warehouse documents for purchase receipts, sales issues, sales returns, and transfers
 - Validation that prevents issuing more sellable stock than available
 - Barcode lookup API supporting barcode and SKU scans
 - Sales order registration with customer, destination, driver, and delivery ETA fields
@@ -190,7 +190,7 @@ Goal: make inventory trustworthy and traceable across every warehouse.
 
 Goal: connect commercial documents to physical movement and delivery.
 
-- ✅ Add sales orders and invoices; purchase orders, quotations, returns, and credit notes remain
+- ✅ Add sales orders, invoices, and sales-return movements; purchase orders, quotations, and credit notes remain
 - Add customers, suppliers, drivers, vehicles, routes, and delivery addresses
 - ✅ Add loading, dispatch, and delivery status flow plus printable delivery document; picking, packing, and proof-of-delivery capture remain
 - Add shipment documents with full source, destination, customer, driver, vehicle, and timestamps
@@ -315,7 +315,7 @@ rangyar-integrated-warehouse
 - کاتالوگ محصول با کد کالا، بارکد، گروه، واحد، قیمت و نقطه سفارش
 - چند انبار و مکان سلسله‌مراتبی برای نگهداری کالا
 - مشاهده موجودی لحظه‌ای، موجودی رزروشده و موجودی قابل فروش
-- ثبت اسناد ورود خرید، خروج فروش و انتقال بین انبارها
+- ثبت اسناد ورود خرید، خروج فروش، مرجوعی فروش و انتقال بین انبارها
 - جلوگیری از خروج بیشتر از موجودی قابل فروش
 - API جست‌وجوی بارکد با پشتیبانی از بارکد و SKU
 - ثبت سفارش فروش با مشتری، مقصد، راننده و زمان تقریبی تحویل
@@ -492,7 +492,7 @@ Invoke-RestMethod http://localhost:3000/api/scan `
 
 هدف: اتصال اسناد تجاری به گردش فیزیکی کالا و تحویل.
 
-- ✅ سفارش فروش و فاکتور؛ خرید، پیش‌فاکتور، مرجوعی و اصلاحیه باقی مانده است
+- ✅ سفارش فروش، فاکتور و سند مرجوعی فروش؛ خرید، پیش‌فاکتور و اصلاحیه باقی مانده است
 - مشتری، تأمین‌کننده، راننده، خودرو، مسیر و نشانی تحویل
 - ✅ بارگیری، ارسال، تحویل و سند چاپی حمل؛ برداشت، بسته‌بندی و ثبت رسید تحویل باقی مانده است
 - بارنامه با اطلاعات کامل مبدأ، مقصد، مشتری، راننده، خودرو و زمان‌ها
