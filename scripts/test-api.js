@@ -20,6 +20,7 @@ async function main(){
   const headers={authorization:`Bearer ${login.data.token}`}; const boot=await request('/api/bootstrap',{headers}); assert.equal(boot.status,200); assert.ok(boot.data.products.length>0);
   const me=await request('/api/auth/me',{headers}); assert.equal(me.status,200); assert.equal(me.data.authenticated,true); assert.equal(me.data.user.username,'admin');
   const unknown=await request('/api/scan',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({barcode:'not-a-real-barcode'})}); assert.equal(unknown.status,404);
+  const inventoryReport=await requestRaw('/api/reports/inventory.csv',{headers}); assert.equal(inventoryReport.status,200); assert.match(inventoryReport.contentType,/text\/csv/); assert.ok(inventoryReport.body.byteLength>50);
   if (process.env.REQUIRE_AUTH === 'true' && health.data.database === 'postgresql') {
     const unauthStatus=await request('/api/orders/does-not-exist/status',{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({status:'تحویل‌شده'})});
     assert.equal(unauthStatus.status,401);
