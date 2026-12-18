@@ -34,6 +34,8 @@ Other good alternatives:
 - PostgreSQL persistence with JSON fallback when `DATABASE_URL` is not configured
 - Role-based authentication and warehouse-level data filtering
 - Order status workflow, transactional stock reservations, invoices, delivery documents, and PDF invoice output
+- FEFO reservation selection that excludes expired inventory
+- Proof-of-delivery records with receiver and delivery note
 - Double-entry journal entry and general-ledger API foundation
 
 ## Technology
@@ -180,7 +182,7 @@ Goal: make inventory trustworthy and traceable across every warehouse.
 - ✅ Database transactions and row-level stock locking for reservations
 - ✅ User authentication and role-based permissions
 - ✅ Warehouse-level access restrictions
-- Add product batches, expiry rules, FEFO/FIFO selection, quarantine, and returns
+- ✅ Add expiry rules, FEFO reservation selection, and sales returns; full batch rules, FIFO, and quarantine remain
 - ✅ Add stock reservations; cycle-count approval workflows remain
 - Add barcode label printing and USB/Bluetooth/mobile scanner support
 - Add offline mobile capture with conflict-safe synchronization
@@ -192,7 +194,7 @@ Goal: connect commercial documents to physical movement and delivery.
 
 - ✅ Add sales orders, invoices, and sales-return movements; purchase orders, quotations, and credit notes remain
 - Add customers, suppliers, drivers, vehicles, routes, and delivery addresses
-- ✅ Add loading, dispatch, and delivery status flow plus printable delivery document; picking, packing, and proof-of-delivery capture remain
+- ✅ Add loading, dispatch, delivery status flow, printable delivery document, and proof-of-delivery capture; picking and packing remain
 - Add shipment documents with full source, destination, customer, driver, vehicle, and timestamps
 - Calculate ETA from route, loading time, and optional map-service integration
 - Add document approvals between sales, warehouse, and finance
@@ -482,7 +484,7 @@ Invoke-RestMethod http://localhost:3000/api/scan `
 - ✅ تراکنش پایگاه‌داده و قفل‌گذاری ردیف‌های موجودی برای رزرو
 - ✅ احراز هویت و نقش‌های دسترسی
 - ✅ محدودسازی دسترسی کاربران به انبارهای مربوطه
-- پشتیبانی از بچ، تاریخ انقضا، FIFO/FEFO، قرنطینه و مرجوعی
+- ✅ پشتیبانی از تاریخ انقضا، FEFO در رزرو و مرجوعی فروش؛ قوانین کامل بچ، FIFO و قرنطینه باقی مانده است
 - ✅ رزرو موجودی؛ شمارش دوره‌ای با گردش تأیید باقی مانده است
 - چاپ لیبل و پشتیبانی از بارکدخوان USB، بلوتوث و موبایل
 - ثبت آفلاین موبایل و همگام‌سازی ایمن
@@ -494,7 +496,7 @@ Invoke-RestMethod http://localhost:3000/api/scan `
 
 - ✅ سفارش فروش، فاکتور و سند مرجوعی فروش؛ خرید، پیش‌فاکتور و اصلاحیه باقی مانده است
 - مشتری، تأمین‌کننده، راننده، خودرو، مسیر و نشانی تحویل
-- ✅ بارگیری، ارسال، تحویل و سند چاپی حمل؛ برداشت، بسته‌بندی و ثبت رسید تحویل باقی مانده است
+- ✅ بارگیری، ارسال، تحویل، سند چاپی حمل و ثبت اثبات تحویل؛ برداشت و بسته‌بندی باقی مانده است
 - بارنامه با اطلاعات کامل مبدأ، مقصد، مشتری، راننده، خودرو و زمان‌ها
 - محاسبه ETA با زمان بارگیری و سرویس نقشه اختیاری
 - تأیید جداگانه فروش، انبار و مالی
