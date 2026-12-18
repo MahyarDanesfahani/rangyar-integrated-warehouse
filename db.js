@@ -138,7 +138,7 @@ async function reserveOrder(orderId, user) {
     if(!product) throw new Error('محصول سفارش یافت نشد');
     const warehouseId=order.source_warehouse_id;
     if(!warehouseId) throw new Error('انبار مبدأ سفارش مشخص نشده است');
-    const rows=(await client.query('SELECT id,quantity,reserved FROM inventory WHERE product_id=$1 AND warehouse_id=$2 AND quantity>reserved ORDER BY expiry NULLS LAST, id FOR UPDATE',[product.id,warehouseId])).rows;
+    const rows=(await client.query('SELECT id,quantity,reserved FROM inventory WHERE product_id=$1 AND warehouse_id=$2 AND quantity>reserved AND (expiry IS NULL OR expiry>=CURRENT_DATE) ORDER BY expiry NULLS LAST, id FOR UPDATE',[product.id,warehouseId])).rows;
     let remaining=Number(order.quantity);
     for(const row of rows){ const available=row.quantity-row.reserved; const take=Math.min(available,remaining); if(take>0){ await client.query('UPDATE inventory SET reserved=reserved+$1 WHERE id=$2',[take,row.id]); await client.query('INSERT INTO order_reservations(order_id,inventory_id,quantity) VALUES($1,$2,$3)',[orderId,row.id,take]); remaining-=take; } if(!remaining) break; }
     if(remaining) throw new Error('موجودی قابل رزرو کافی نیست');

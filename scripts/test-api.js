@@ -52,6 +52,12 @@ async function main(){
     const returnBatch=`API-RETURN-${Date.now()}`;
     const returned=await request('/api/movements',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({type:'مرجوعی فروش',productId:stock.productId,warehouseId:stock.warehouseId,locationId:stock.locationId,batch:returnBatch,quantity:1})});
     expectStatus(returned,201,'sales return'); assert.equal(returned.data.type,'مرجوعی فروش'); await cleanupBatch(returnBatch);
+    const fefoBatches=[`API-FEFO-LATE-${Date.now()}`,`API-FEFO-EARLY-${Date.now()}`];
+    for (const [batch,expiry] of [[fefoBatches[0],'2099-12-31'],[fefoBatches[1],'2030-01-01']]) { const receipt=await request('/api/movements',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({type:'ورود خرید',productId:stock.productId,warehouseId:stock.warehouseId,locationId:stock.locationId,batch,expiry,quantity:1})}); expectStatus(receipt,201,`FEFO receipt ${batch}`); }
+    const fefoOrder=await request('/api/orders',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({customer:`FEFO ${Date.now()}`,destination:'آدرس تست',product:product.name,quantity:1,sourceWarehouseId:stock.warehouseId})}); expectStatus(fefoOrder,201,'FEFO order');
+    const fefoReserve=await request(`/api/orders/${fefoOrder.data.id}/reserve`,{method:'POST',headers}); expectStatus(fefoReserve,200,'FEFO reserve');
+    const afterFefo=await request('/api/bootstrap',{headers}); const early=afterFefo.data.inventory.find(item=>item.batch===fefoBatches[1]); const late=afterFefo.data.inventory.find(item=>item.batch===fefoBatches[0]); assert.equal(early.reserved,1,'earliest expiry must be reserved first'); assert.equal(late.reserved,0,'later expiry must remain unreserved');
+    await request(`/api/orders/${fefoOrder.data.id}/release-reservation`,{method:'POST',headers}); await cleanupOrder(fefoOrder.data.id); for (const batch of fefoBatches) await cleanupBatch(batch);
     const order=await request('/api/orders',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({customer:`API Test ${Date.now()}`,destination:'آدرس تست',product:product.name,quantity:1,sourceWarehouseId:stock.warehouseId})});
     assert.equal(order.status,201); assert.equal(order.data.status,'ثبت‌شده');
     const invalid=await request(`/api/orders/${order.data.id}/status`,{method:'PATCH',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({status:'تحویل‌شده'})});
