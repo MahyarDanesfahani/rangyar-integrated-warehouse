@@ -11,6 +11,7 @@ async function createRoleTestUser() { const client=new Client({connectionString:
 async function cleanupOrder(orderId) { const client=new Client({connectionString:process.env.DATABASE_URL}); await client.connect(); await client.query('DELETE FROM invoices WHERE order_id=$1',[orderId]); await client.query('DELETE FROM orders WHERE id=$1',[orderId]); await client.end(); }
 async function cleanupOrders(orderIds) { const client=new Client({connectionString:process.env.DATABASE_URL}); await client.connect(); await client.query('DELETE FROM invoices WHERE order_id=ANY($1::text[])',[orderIds]); await client.query('DELETE FROM orders WHERE id=ANY($1::text[])',[orderIds]); await client.end(); }
 async function cleanupTestReservations(prefix) { const client=new Client({connectionString:process.env.DATABASE_URL}); await client.connect(); await client.query('BEGIN'); await client.query('UPDATE inventory i SET reserved=i.reserved-r.total FROM (SELECT r.inventory_id,SUM(r.quantity) total FROM order_reservations r JOIN orders o ON o.id=r.order_id WHERE o.customer LIKE $1 GROUP BY r.inventory_id) r WHERE i.id=r.inventory_id',[`${prefix}%`]); await client.query('DELETE FROM orders WHERE customer LIKE $1',[`${prefix}%`]); await client.query('COMMIT'); await client.end(); }
+async function cleanupJournal(entryId) { const client=new Client({connectionString:process.env.DATABASE_URL}); await client.connect(); await client.query('DELETE FROM journal_entries WHERE id=$1',[entryId]); await client.end(); }
 async function main(){
   const health=await request('/api/health'); assert.equal(health.status,200); assert.equal(health.data.status,'ok');
   const login=await request('/api/auth/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:'admin',password:process.env.DEMO_ADMIN_PASSWORD||'ChangeMe123!'})}); assert.equal(login.status,200); assert.ok(login.data.token);
@@ -56,6 +57,8 @@ async function main(){
       const changed=await request(`/api/orders/${order.data.id}/status`,{method:'PATCH',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({status})});
       expectStatus(changed,200,`status ${status}`); assert.equal(changed.data.status,status);
     }
+    const delivery=await requestRaw(`/print/orders/${order.data.id}/delivery`,{headers});
+    assert.equal(delivery.status,200,'delivery document should render'); assert.match(delivery.contentType,/text\/html/); assert.ok(delivery.body.byteLength>500);
     const invoice=await request(`/api/orders/${order.data.id}/invoice`,{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({subtotal:100000,discount:10000,taxRate:0.1})});
     expectStatus(invoice,201,'create invoice'); assert.equal(invoice.data.total,99000);
     const invoiceRead=await request(`/api/orders/${order.data.id}/invoice`,{headers});
@@ -64,6 +67,11 @@ async function main(){
     assert.equal(pdf.status,200,`pdf: expected 200, got ${pdf.status}`); assert.match(pdf.contentType,/application\/pdf/); assert.ok(pdf.body.byteLength>100);
     workflow={order:order.data.id,reservation:'reserve-release-reserve',finalStatus:'تحویل‌شده',invoice:invoice.data.number,pdf:pdf.body.byteLength};
     await cleanupOrder(order.data.id);
+    const journal=await request('/api/accounting/journal-entries',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({fiscalPeriodId:'fp-1405',description:`API test ${Date.now()}`,lines:[{accountId:'acc-110',debit:1000,credit:0},{accountId:'acc-410',debit:0,credit:1000}]})});
+    expectStatus(journal,201,'journal entry'); assert.equal(journal.data.status,'قطعی');
+    const ledger=await request('/api/accounting/ledger?accountId=acc-110&fiscalPeriodId=fp-1405',{headers});
+    expectStatus(ledger,200,'general ledger'); assert.ok(ledger.data.some(line=>line.number===journal.data.number));
+    await cleanupJournal(journal.data.id);
     await cleanupTestReservations('Concurrency ');
     const refreshed=await request('/api/bootstrap',{headers});
     const available=refreshed.data.inventory.filter(item=>item.productId===stock.productId&&item.warehouseId===stock.warehouseId).reduce((sum,item)=>sum+item.quantity-item.reserved,0);
