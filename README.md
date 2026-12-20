@@ -113,6 +113,8 @@ Containerized local stack:
 docker compose up --build
 ```
 
+CI runs on pushes and pull requests through `.github/workflows/ci.yml`: it starts PostgreSQL, runs migrations and seed, starts the server, and executes the authenticated API suite. Before production, replace all demo secrets, use a managed secret store, enable HTTPS/reverse proxy, schedule and verify backups, monitor structured logs, and test restore procedures.
+
 ## Project structure
 
 ```text
@@ -425,6 +427,8 @@ GET /api/health
 ```powershell
 docker compose up --build
 ```
+
+CI/CD در فایل `.github/workflows/ci.yml` روی push و pull request اجرا می‌شود، PostgreSQL را بالا می‌آورد، migration و seed را اجرا می‌کند و تست کامل API احراز‌شده را انجام می‌دهد. قبل از production رمزهای نمونه را تعویض کنید، secret store و HTTPS داشته باشید، پشتیبان‌گیری زمان‌بندی‌شده و آزمون بازیابی را فعال کنید و لاگ‌های ساختاریافته را پایش کنید.
 
 ## ساختار پروژه
 
