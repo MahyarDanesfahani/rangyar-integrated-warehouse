@@ -120,7 +120,7 @@ async function createOrder(x) {
 async function updateOrderStatus(id, status) {
   const current=(await query('SELECT status FROM orders WHERE id=$1',[id])).rows[0];
   if(!current) throw new Error('سفارش یافت نشد');
-  const transitions={ 'ثبت‌شده':['تأییدشده'], 'تأییدشده':['در حال آماده‌سازی','برگشتی'], 'در حال آماده‌سازی':['بارگیری‌شده','برگشتی'], 'بارگیری‌شده':['ارسال‌شده','برگشتی'], 'ارسال‌شده':['تحویل‌شده','برگشتی'], 'تحویل‌شده':['برگشتی'], 'برگشتی':[] };
+  const transitions={ 'ثبت‌شده':['تأییدشده'], 'تأییدشده':['در حال آماده‌سازی','در حال برداشت','برگشتی'], 'در حال برداشت':['بسته‌بندی‌شده','برگشتی'], 'بسته‌بندی‌شده':['بارگیری‌شده','برگشتی'], 'در حال آماده‌سازی':['بارگیری‌شده','برگشتی'], 'بارگیری‌شده':['ارسال‌شده','برگشتی'], 'ارسال‌شده':['تحویل‌شده','برگشتی'], 'تحویل‌شده':['برگشتی'], 'برگشتی':[] };
   if(!transitions[current.status]?.includes(status)) throw new Error(`انتقال سفارش از «${current.status}» به «${status}» مجاز نیست`);
   const field = { 'بارگیری‌شده':'loaded_at', 'ارسال‌شده':'dispatched_at', 'تحویل‌شده':'delivered_at' }[status];
   const result = await query(`UPDATE orders SET status=$1${field ? `, ${field}=now()` : ''} WHERE id=$2 RETURNING id, number, status, loaded_at AS "loadedAt", dispatched_at AS "dispatchedAt", delivered_at AS "deliveredAt"`, [status, id]);
