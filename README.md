@@ -59,6 +59,15 @@ npm run db:migrate
 npm run db:seed
 ```
 
+Create and restore a PostgreSQL backup. Restore requires an explicit confirmation because it replaces existing objects:
+
+```powershell
+npm run db:backup -- .\backups\rangyar.dump
+$env:CONFIRM_RESTORE="true"
+npm run db:restore -- .\backups\rangyar.dump
+Remove-Item Env:CONFIRM_RESTORE
+```
+
 The migration creates products, warehouses, branches, locations, inventory, movements, orders, reservations, customers, drivers, vehicles, invoices, users, audit events, fiscal periods, chart of accounts, journal entries, and journal lines. The seed command imports the demo catalog and admin account idempotently.
 
 ## Run locally
@@ -349,6 +358,15 @@ Copy-Item .env.example .env
 # مقدار DATABASE_URL را با نام کاربری و رمز PostgreSQL سیستم خودتان تنظیم کنید.
 npm run db:migrate
 npm run db:seed
+```
+
+برای پشتیبان‌گیری و بازیابی PostgreSQL:
+
+```powershell
+npm run db:backup -- .\backups\rangyar.dump
+$env:CONFIRM_RESTORE="true"
+npm run db:restore -- .\backups\rangyar.dump
+Remove-Item Env:CONFIRM_RESTORE
 ```
 
 migration جدول‌های محصولات، انبارها، شعب، مکان‌ها، موجودی، گردش‌ها، سفارش‌ها، رزروها، مشتریان، رانندگان، خودروها، فاکتورها، کاربران، حسابرسی، دوره‌های مالی، سرفصل‌ها و اسناد حسابداری را می‌سازد. seed داده‌های نمونه و کاربر مدیر را به‌صورت قابل تکرار وارد می‌کند.
